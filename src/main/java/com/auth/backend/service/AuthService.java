@@ -78,6 +78,8 @@ public class AuthService {
                 .email(request.getEmail().toLowerCase().trim())
                 .mobileNumber(request.getMobileNumber().trim())
                 .password(passwordEncoder.encode(request.getPassword()))
+                .role("ROLE_USER")
+                .enabled(true)
                 .build();
 
         user = userRepository.save(user);
@@ -121,6 +123,8 @@ public class AuthService {
                     new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
             );
             SecurityContextHolder.getContext().setAuthentication(authentication);
+        } catch (org.springframework.security.authentication.DisabledException e) {
+            throw new UnauthorizedException("Your account has been suspended. Contact support.");
         } catch (BadCredentialsException e) {
             throw new UnauthorizedException("Invalid credentials");
         }
@@ -152,6 +156,56 @@ public class AuthService {
         return AuthResponse.builder()
                 .success(true)
                 .message("Welcome back, " + user.getFullName() + "!")
+                .token(token)
+                .user(mapToUserDto(user))
+                .build();
+    }
+
+    // ──────────────────────────── ADMIN LOGIN ──────────────────────────────────
+
+    @Transactional
+    public AuthResponse adminLogin(LoginRequest request, HttpServletResponse response) {
+        String identifier = request.getIdentifier().trim();
+        String email = resolveEmail(identifier);
+
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(identifier, request.getPassword())
+            );
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+        } catch (BadCredentialsException e) {
+            throw new UnauthorizedException("Invalid admin credentials");
+        }
+
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new UnauthorizedException("Invalid credentials"));
+
+        if (!"ROLE_ADMIN".equalsIgnoreCase(user.getRole())) {
+            log.warn("Non-admin user {} attempted to access Admin Login portal", user.getEmail());
+            throw new UnauthorizedException("Access denied. Administrator privileges required.");
+        }
+
+        String token = jwtTokenProvider.generateToken(user.getEmail());
+        String jti   = jwtTokenProvider.getJtiFromToken(token);
+
+        LocalDateTime expiresAt = jwtTokenProvider.getExpirationFromToken(token)
+                .toInstant().atZone(ZoneId.systemDefault()).toLocalDateTime();
+
+        AuthSession session = AuthSession.builder()
+                .user(user)
+                .tokenId(jti)
+                .expiresAt(expiresAt)
+                .revoked(false)
+                .build();
+        authSessionRepository.save(session);
+
+        cookieUtil.setJwtCookie(response, token);
+
+        log.info("Administrator successfully logged in: {}", user.getEmail());
+
+        return AuthResponse.builder()
+                .success(true)
+                .message("Welcome to Admin Console, " + user.getFullName() + "!")
                 .token(token)
                 .user(mapToUserDto(user))
                 .build();
@@ -335,6 +389,29 @@ public class AuthService {
         return ApiResponse.success("Password changed successfully. Please sign in again.");
     }
 
+    // ─────────────────────────────── PROFILE ──────────────────────────────────
+
+    @Transactional
+    public UserDto updateProfile(UpdateProfileRequest request, String email) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        String newMobile = request.getMobileNumber().trim();
+        if (!newMobile.equals(user.getMobileNumber()) && userRepository.existsByMobileNumber(newMobile)) {
+            throw new BadRequestException("Mobile number is already registered with another account");
+        }
+
+        user.setFullName(request.getFullName().trim());
+        user.setMobileNumber(newMobile);
+        user.setDefaultAddress(request.getDefaultAddress() != null ? request.getDefaultAddress().trim() : null);
+        user.setDefaultCity(request.getDefaultCity() != null ? request.getDefaultCity().trim() : null);
+        user.setDefaultPincode(request.getDefaultPincode() != null ? request.getDefaultPincode().trim() : null);
+
+        User saved = userRepository.save(user);
+        log.info("Profile updated for user: {}", email);
+        return mapToUserDto(saved);
+    }
+
     // ─────────────────────────────── HELPERS ──────────────────────────────────
 
     private String resolveEmail(String identifier) {
@@ -353,6 +430,11 @@ public class AuthService {
                 .fullName(user.getFullName())
                 .email(user.getEmail())
                 .mobileNumber(user.getMobileNumber())
+                .role(user.getRole() != null ? user.getRole() : "ROLE_USER")
+                .enabled(user.isEnabled())
+                .defaultAddress(user.getDefaultAddress())
+                .defaultCity(user.getDefaultCity())
+                .defaultPincode(user.getDefaultPincode())
                 .createdAt(user.getCreatedAt())
                 .build();
     }

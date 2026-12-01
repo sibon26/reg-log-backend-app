@@ -32,12 +32,21 @@ public class AuthController {
         return ResponseEntity.status(HttpStatus.CREATED).body(res);
     }
 
-    // POST /api/auth/login
+    // POST /api/auth/login (Customer / User Login)
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(
             @Valid @RequestBody LoginRequest request,
             HttpServletResponse response) {
         AuthResponse res = authService.login(request, response);
+        return ResponseEntity.ok(res);
+    }
+
+    // POST /api/auth/admin/login (Dedicated Admin Portal Login)
+    @PostMapping("/admin/login")
+    public ResponseEntity<AuthResponse> adminLogin(
+            @Valid @RequestBody LoginRequest request,
+            HttpServletResponse response) {
+        AuthResponse res = authService.adminLogin(request, response);
         return ResponseEntity.ok(res);
     }
 
@@ -77,6 +86,15 @@ public class AuthController {
             @AuthenticationPrincipal UserDetails userDetails) {
         UserDto user = authService.getMe(userDetails.getUsername());
         return ResponseEntity.ok(ApiResponse.success("User details retrieved", user));
+    }
+
+    // PUT /api/auth/profile – update user profile & saved delivery address
+    @PutMapping("/profile")
+    public ResponseEntity<ApiResponse> updateProfile(
+            @Valid @RequestBody UpdateProfileRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        UserDto updated = authService.updateProfile(request, userDetails.getUsername());
+        return ResponseEntity.ok(ApiResponse.success("Profile updated successfully", updated));
     }
 
     // PUT /api/auth/change-password  (requires authentication)

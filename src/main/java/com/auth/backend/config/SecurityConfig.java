@@ -9,6 +9,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -38,6 +39,7 @@ import java.util.List;
  */
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 @RequiredArgsConstructor
 public class SecurityConfig {
 
@@ -61,15 +63,34 @@ public class SecurityConfig {
                     "/api/auth/register",
                     "/api/auth/signup",
                     "/api/auth/login",
+                    "/api/auth/admin/login",
                     "/api/auth/forgot-password",
                     "/api/auth/verify-otp",
                     "/api/auth/reset-password"
                 ).permitAll()
                 // Logout is allowed (cookie is read server-side)
                 .requestMatchers(HttpMethod.POST, "/api/auth/logout").permitAll()
+                // Allow H2 Web Console
+                .requestMatchers("/h2-console/**").permitAll()
+                // Public Toy catalog browsing & storefront metadata
+                .requestMatchers(HttpMethod.GET,
+                    "/api/toys/**",
+                    "/api/products/*/reviews",
+                    "/api/categories/**",
+                    "/api/reviews/**",
+                    "/api/coupons/validate"
+                ).permitAll()
+                // Strict Role-Based Access Control for Admin Console
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.POST, "/api/toys/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/toys/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/toys/**").hasRole("ADMIN")
+                // Authenticated Customer Endpoints (Orders, Payments, Reviews, Wishlist, Stock Alerts)
+                .requestMatchers("/api/payments/**", "/api/orders/**", "/api/products/**", "/api/wishlist/**", "/api/stock-alerts/**").authenticated()
                 // All other endpoints require authentication
                 .anyRequest().authenticated()
             )
+            .headers(headers -> headers.frameOptions(frame -> frame.disable()))
             .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();

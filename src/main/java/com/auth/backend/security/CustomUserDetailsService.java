@@ -3,17 +3,16 @@ package com.auth.backend.security;
 import com.auth.backend.entity.User;
 import com.auth.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
+import java.util.Collections;
 
 /**
- * Loads a user by email OR mobile number.
- * The "username" field here is used as a login identifier that can be
- * either an email address or a 10-digit mobile number.
+ * Loads a user by email OR mobile number and assigns their role authority.
  */
 @Service
 @RequiredArgsConstructor
@@ -33,10 +32,16 @@ public class CustomUserDetailsService implements UserDetailsService {
                     .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         }
 
+        String role = (user.getRole() != null && !user.getRole().isEmpty()) ? user.getRole() : "ROLE_USER";
+
         return new org.springframework.security.core.userdetails.User(
                 user.getEmail(),   // principal is always the email
                 user.getPassword(),
-                new ArrayList<>()
+                user.isEnabled(),
+                true,
+                true,
+                true,
+                Collections.singletonList(new SimpleGrantedAuthority(role))
         );
     }
 }

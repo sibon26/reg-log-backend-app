@@ -17,5 +17,10 @@ public class UserDto {
     private String fullName;
     private String email;
     private String mobileNumber;
+    private String role;
+    private boolean enabled = true;
+    private String defaultAddress;
+    private String defaultCity;
+    private String defaultPincode;
     private LocalDateTime createdAt;
 }
