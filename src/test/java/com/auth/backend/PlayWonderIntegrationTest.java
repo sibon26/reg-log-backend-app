@@ -131,4 +131,26 @@ class PlayWonderIntegrationTest {
                 .andExpect(jsonPath("$.data.fullName").value("Demo Customer Updated"))
                 .andExpect(jsonPath("$.data.defaultCity").value("Pune"));
     }
+
+    @Test
+    @WithMockUser(username = "user@playwonder.com", roles = "USER")
+    void ragChatbotRetrievesMatchingToysAndPolicies() throws Exception {
+        mockMvc.perform(get("/api/chat/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.catalogSize").value(850));
+
+        String chatJson = """
+                {
+                  "message": "Suggest STEM toys for 6-8 years under 3000 with promo codes"
+                }
+                """;
+
+        mockMvc.perform(post("/api/chat")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(chatJson))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.mode").value("LOCAL_MYSQL_RAG"))
+                .andExpect(jsonPath("$.data.suggestedToys").isArray())
+                .andExpect(jsonPath("$.data.suggestedToys[0].name").isNotEmpty());
+    }
 }

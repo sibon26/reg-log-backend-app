@@ -85,8 +85,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/toys/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/toys/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/toys/**").hasRole("ADMIN")
-                // Authenticated Customer Endpoints (Orders, Payments, Reviews, Wishlist, Stock Alerts)
-                .requestMatchers("/api/payments/**", "/api/orders/**", "/api/products/**", "/api/wishlist/**", "/api/stock-alerts/**").authenticated()
+                // Authenticated Customer Endpoints (Orders, Payments, Reviews, Wishlist, Stock Alerts, RAG Chatbot)
+                .requestMatchers("/api/payments/**", "/api/orders/**", "/api/products/**", "/api/wishlist/**", "/api/stock-alerts/**", "/api/chat/**").authenticated()
                 // All other endpoints require authentication
                 .anyRequest().authenticated()
             )
@@ -100,9 +100,9 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration configuration = new CorsConfiguration();
 
-        // Never use wildcard with allowCredentials=true
+        // Supports exact origins and Vercel preview/production patterns alongside allowCredentials=true
         List<String> origins = Arrays.asList(allowedOrigins.split(",\\s*"));
-        configuration.setAllowedOrigins(origins);
+        configuration.setAllowedOriginPatterns(origins);
         configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
         configuration.setAllowedHeaders(Arrays.asList("*"));
         configuration.setAllowCredentials(true);   // required for cookie-based auth
